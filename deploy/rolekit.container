@@ -1,0 +1,27 @@
+[Unit]
+Description=RoleKit private CV workspace
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=rolekit
+Image=localhost/rolekit:latest
+PublishPort=127.0.0.1:3117:3000
+Environment=PRIVATE_DATA_DIR=/private
+Environment=NEXT_TELEMETRY_DISABLED=1
+Volume=%h/.local/share/rolekit/private:/private:rw,Z
+UserNS=keep-id
+User=1000:1000
+NoNewPrivileges=true
+DropCapability=all
+PidsLimit=128
+
+[Service]
+Restart=always
+RestartSec=5s
+UMask=0077
+TimeoutStartSec=15min
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target
