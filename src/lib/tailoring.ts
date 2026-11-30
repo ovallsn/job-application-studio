@@ -260,12 +260,16 @@ export async function tailorCv(request: TailoringRequest): Promise<TailoringOutp
     return { ...reference, verified };
   });
 
+  const candidateNameEvidence = raw.candidateName.trim() ? verify([raw.candidateNameEvidence]) : [];
+  const contactEvidence = raw.contactLine.trim() ? verify([raw.contactEvidence]) : [];
   const chosenTrack = request.requestedTrack === "auto" ? raw.track : request.requestedTrack;
   const cv: TailoredCv = {
     track: chosenTrack,
     language: languageDetected,
     candidateName: raw.candidateName.trim(),
+    candidateNameEvidence,
     contactLine: raw.contactLine.trim(),
+    contactEvidence,
     headline: raw.headline.trim(),
     headlineEvidence: verify([raw.headlineEvidence]),
     summary: raw.summary.trim(),
@@ -295,8 +299,8 @@ export async function tailorCv(request: TailoringRequest): Promise<TailoringOutp
     unverifiedClaimCount,
   };
 
-  const nameVerified = verify([raw.candidateNameEvidence]).some((ref) => ref.verified);
-  const contactVerified = !cv.contactLine || verify([raw.contactEvidence]).some((ref) => ref.verified);
+  const nameVerified = candidateNameEvidence.some((ref) => ref.verified && normalizeText(ref.excerpt).includes(normalizeText(cv.candidateName)));
+  const contactVerified = !cv.contactLine || contactEvidence.some((ref) => ref.verified && normalizeText(ref.excerpt).includes(normalizeText(cv.contactLine)));
   const headlineVerified = !cv.headline || cv.headlineEvidence.some((ref) => ref.verified);
   cv.unverifiedClaimCount = unverifiedClaimCount;
   if (cv.candidateName && !nameVerified) cv.reviewNotes.unshift("Revisa el nombre del candidato: el texto generado no se pudo vincular al CV de origen.");

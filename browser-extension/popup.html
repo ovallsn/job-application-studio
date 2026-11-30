@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RoleKit · Asistente de formularios</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="eyebrow">ROLEKIT · ASISTENTE LOCAL</span>
+        <h1>Datos conocidos</h1>
+        <p>Rellena campos vacíos con información literal de tu CV base.</p>
+      </header>
+
+      <p id="status" class="status" role="status" aria-live="polite">Conectando con RoleKit…</p>
+
+      <section id="pairing" class="panel" hidden>
+        <label for="pair-code">Código de enlace de RoleKit</label>
+        <input id="pair-code" type="password" inputmode="text" autocomplete="one-time-code" spellcheck="false" placeholder="Pega el código de un solo uso">
+        <button id="pair-button" class="button primary" type="button">Enlazar extensión</button>
+        <p class="hint">El código vence en cinco minutos y solo se puede usar una vez.</p>
+      </section>
+
+      <section id="application-panel" class="panel" hidden>
+        <label for="application-select">Candidatura</label>
+        <select id="application-select"></select>
+        <p id="fact-summary" class="hint"></p>
+        <button id="fill-button" class="button primary" type="button">Rellenar datos conocidos</button>
+        <p class="hint">El adjunto, las respuestas personales y el envío quedan a tu cargo.</p>
+      </section>
+
+      <footer>
+        <span>La extensión no envía datos de la página a RoleKit.</span>
+        <button id="disconnect-button" type="button" class="link-button" hidden>Desconectar</button>
+      </footer>
+    </main>
+  </body>
+</html>

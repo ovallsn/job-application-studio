@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "RoleKit Form Assistant",
+  "version": "1.0.0",
+  "description": "Rellena campos de candidatura vacíos con datos comprobados por RoleKit.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0F0PuCOfay5SWDM8TVPC026hASKFm4VXUVERAYuct3Jymmn51ZfMwHsM3pfQmsWLGoX+x7vkqlCMCJrwvRkkhvwPGEJ6x3CmA+wrGVcEjXZGVNd6yaGf99LxEQUB9yLltN0k9gke6dVVyzuDe0Vq2wxNvd/m8BnLJCHzG+WdIqKGgA2fwyJfxEYXejaqDSmudiFGFK6HUpD5i9evz6M+fDywQ87l8RNY+k5J/4qJi/6MzUAJ06uMB38T+pQDGhDZjuxMn3D7uPYsTUos+mCuF4wFC70NcijzskBYFFBI+s85c11gDeZ/wJAN9VXmh2rXtpy6TIBGyIdk61HpIgMvUQIDAQAB",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "http://127.0.0.1:3117/*",
+    "http://localhost:3117/*",
+    "http://127.0.0.1:3000/*",
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_title": "RoleKit · Rellenar datos conocidos",
+    "default_popup": "popup.html"
+  }
+}

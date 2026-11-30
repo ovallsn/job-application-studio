@@ -39,7 +39,9 @@ export type TailoredCv = {
   track: Track;
   language: CvLanguage;
   candidateName: string;
+  candidateNameEvidence: EvidenceReference[];
   contactLine: string;
+  contactEvidence: EvidenceReference[];
   headline: string;
   headlineEvidence: EvidenceReference[];
   summary: string;
@@ -56,6 +58,32 @@ export type TailoredCv = {
 
 export type ApplicationStatus = "draft_ready" | "applied_manually" | "interview" | "closed";
 
+export type EmailDeliveryState =
+  | "not_started"
+  | "preview_ready"
+  | "sent"
+  | "send_uncertain"
+  | "email_bounced"
+  | "manual_required"
+  | "not_sent_retryable"
+  | "reauth_required"
+  | "sending"
+  | "unavailable";
+
+export type ApplicationEmail = {
+  state: EmailDeliveryState;
+  recipient?: string;
+  evidenceUrl?: string;
+  subject?: string;
+  body?: string;
+  attachmentFilename?: string;
+  previewToken?: string;
+  previewExpiresAt?: string;
+  sentAt?: string;
+  updatedAt?: string;
+  reason?: string;
+};
+
 export type SavedApplication = {
   id: string;
   createdAt: string;
@@ -68,6 +96,7 @@ export type SavedApplication = {
   requestedLanguage: LanguageChoice;
   selectedModel: string;
   status: ApplicationStatus;
+  email?: ApplicationEmail;
   cv: TailoredCv;
 };
 

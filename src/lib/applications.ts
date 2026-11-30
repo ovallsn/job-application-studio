@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { ensurePrivateDirectories, readPrivateBuffer, readPrivateJson, writePrivateBuffer, writePrivateJson } from "@/lib/private-store";
-import type { SavedApplication } from "@/lib/types";
+import type { ApplicationEmail, SavedApplication } from "@/lib/types";
 
 export async function saveApplication(
   record: Omit<SavedApplication, "id" | "createdAt" | "updatedAt" | "status">,
@@ -13,7 +13,7 @@ export async function saveApplication(
   const dirs = await ensurePrivateDirectories();
   const id = randomUUID();
   const now = new Date().toISOString();
-  const saved: SavedApplication = { ...record, id, createdAt: now, updatedAt: now, status: "draft_ready" };
+  const saved: SavedApplication = { ...record, id, createdAt: now, updatedAt: now, status: "draft_ready", email: { state: "not_started" } };
   const folder = path.join(dirs.applications, id);
   await writePrivateBuffer(path.join(folder, "tailored-cv.docx"), files.docx);
   await writePrivateBuffer(path.join(folder, "tailored-cv.pdf"), files.pdf);
@@ -37,6 +37,23 @@ export async function getApplication(id: string): Promise<SavedApplication | nul
   if (!isApplicationId(id)) return null;
   const dirs = await ensurePrivateDirectories();
   return readPrivateJson<SavedApplication>(path.join(dirs.applications, id, "application.json"));
+}
+
+let applicationUpdateQueue: Promise<unknown> = Promise.resolve();
+
+export async function updateApplicationEmail(id: string, email: ApplicationEmail): Promise<SavedApplication | null> {
+  if (!isApplicationId(id)) return null;
+  const operation = applicationUpdateQueue.then(async () => {
+    const dirs = await ensurePrivateDirectories();
+    const filePath = path.join(dirs.applications, id, "application.json");
+    const application = await readPrivateJson<SavedApplication>(filePath);
+    if (!application) return null;
+    const updated: SavedApplication = { ...application, email, updatedAt: new Date().toISOString() };
+    await writePrivateJson(filePath, updated);
+    return updated;
+  });
+  applicationUpdateQueue = operation.catch(() => undefined);
+  return operation;
 }
 
 export async function getApplicationFile(id: string, format: "docx" | "pdf"): Promise<Buffer | null> {

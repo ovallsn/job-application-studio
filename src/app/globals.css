@@ -385,3 +385,47 @@ a:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }
+
+.email-application-panel { display: grid; gap: 14px; margin: 0 20px 20px; padding: 18px; border: 1px solid var(--border); border-radius: 6px; background: #f8fcfe; }
+.email-application-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.email-application-head h3 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 600; }
+.email-application-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.email-source-link { min-height: 38px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
+.email-state { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--border-soft); background: #fff; color: var(--ink-strong); font-size: 12px; }
+.email-state > svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; color: var(--blue); }
+.email-state span { display: grid; gap: 3px; min-width: 0; }
+.email-state strong { font-weight: 600; }
+.email-state small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.email-state.is-sent { border-color: #b7ddc2; background: var(--green-soft); color: #145f31; }
+.email-state.is-sent > svg { color: var(--green); }
+.email-state.is-send_uncertain, .email-state.is-email_bounced, .email-state.is-manual_required { border-color: #e6bbbb; background: var(--red-soft); color: #772323; }
+.email-state.is-send_uncertain > svg, .email-state.is-email_bounced > svg, .email-state.is-manual_required > svg { color: var(--red); }
+.email-preview-box { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); background: #fff; }
+.email-preview-box dl { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 16px; margin: 0; }
+.email-preview-box dl > div { min-width: 0; }
+.email-preview-box dt, .email-body-preview > span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.email-preview-box dd { margin: 3px 0 0; color: var(--ink-strong); font-size: 12px; overflow-wrap: anywhere; }
+.email-body-preview { display: grid; gap: 6px; }
+.email-body-preview pre { margin: 0; padding: 11px; border: 1px solid var(--border-soft); background: #f8fbfd; color: var(--ink-strong); font: inherit; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.email-application-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.email-application-actions .button-primary, .email-application-actions .button-secondary { min-height: 42px; padding: 0 12px; font-size: 11px; }
+.email-settings-panel { grid-column: 1 / -1; }
+.setting-toggle { display: flex; align-items: flex-start; gap: 11px; margin-top: 15px; padding: 13px; border: 1px solid var(--border-soft); background: #f8fbfd; cursor: pointer; }
+.setting-toggle input { width: 18px; height: 18px; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--ink); }
+.setting-toggle span { display: grid; gap: 4px; }
+.setting-toggle strong { color: var(--ink); font-size: 12px; }
+.setting-toggle small { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.extension-pairing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.extension-pairing-row .button-secondary { min-height: 40px; padding: 0 11px; font-size: 11px; }
+.pairing-code-box { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border: 1px solid var(--border); background: #f8fbfd; }
+.pairing-code-box span, .pairing-code-box p { margin: 0; color: var(--muted); font-size: 11px; }
+.pairing-code-box code { padding: 8px; border: 1px solid var(--border-soft); background: white; color: var(--ink-strong); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+
+@media (max-width: 620px) {
+  .email-application-panel { margin: 0 12px 12px; padding: 14px; }
+  .email-application-head { flex-direction: column; }
+  .email-preview-box dl { grid-template-columns: 1fr; }
+  .email-application-actions { display: grid; }
+  .email-application-actions > * { width: 100%; }
+  .email-settings-panel { grid-column: auto; }
+}

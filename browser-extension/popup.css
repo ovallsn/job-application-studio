@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #173b4e;
+  background: #edf5f8;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { width: 360px; margin: 0; background: #edf5f8; }
+main { padding: 20px; }
+header { margin-bottom: 16px; }
+.eyebrow { color: #507487; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+h1 { margin: 6px 0 3px; color: #15394b; font-size: 22px; line-height: 1.2; }
+header p { margin: 0; color: #587482; font-size: 12px; line-height: 1.5; }
+.status { min-height: 38px; margin: 0 0 12px; padding: 10px 11px; border: 1px solid #c4d8e2; background: #f8fcfd; color: #244b5e; font-size: 12px; line-height: 1.4; }
+.status.error { border-color: #d7a4a0; background: #fff5f4; color: #762f2a; }
+.status.success { border-color: #a8c9b9; background: #f1f8f4; color: #245a3d; }
+.panel { display: grid; gap: 9px; padding: 14px; border: 1px solid #c6d9e2; background: #fff; }
+.panel[hidden] { display: none; }
+label { color: #244b5e; font-size: 12px; font-weight: 650; }
+input, select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #9cb6c3; border-radius: 3px; background: #fff; color: #173b4e; font: inherit; font-size: 12px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #c06b4c; outline-offset: 2px; }
+.button { min-height: 42px; padding: 0 12px; border: 1px solid #173b4e; border-radius: 3px; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.button.primary { background: #173b4e; color: #fff; }
+.button:disabled { border-color: #93a9b2; background: #93a9b2; color: #fff; cursor: wait; }
+.hint { margin: 0; color: #617b88; font-size: 11px; line-height: 1.5; }
+footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: #607986; font-size: 10px; line-height: 1.4; }
+.link-button { border: 0; padding: 5px 0; background: transparent; color: #245a70; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-button[hidden] { display: none; }

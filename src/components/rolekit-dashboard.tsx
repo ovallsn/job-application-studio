@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cloneElement, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import type {
+  ApplicationEmail,
   ApplicationStatus,
   BaseProfileSummary,
   CvLanguage,
@@ -51,6 +52,7 @@ type AppStatus = {
   applicationsCount: number;
   setupComplete: boolean;
 };
+type DashboardSettings = { autoSendEmail: boolean; firstEmailApproved: boolean; workerConfigured: boolean; extensionPaired: boolean };
 type GeneratedResponse = {
   application: SavedApplication;
   files: { pdf: string; docx: string };
@@ -103,6 +105,7 @@ function formatDate(value: string): string {
 export default function RolekitDashboard() {
   const [section, setSection] = useState<Section>("prepare");
   const [status, setStatus] = useState<AppStatus | null>(null);
+  const [appSettings, setAppSettings] = useState<DashboardSettings | null>(null);
   const [applications, setApplications] = useState<AppSummary[]>([]);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
@@ -125,14 +128,16 @@ export default function RolekitDashboard() {
   const [copied, setCopied] = useState("");
 
   const refreshDashboard = useCallback(async () => {
-    const [statusResult, applicationsResult] = await Promise.allSettled([
+    const [statusResult, applicationsResult, settingsResult] = await Promise.allSettled([
       readJson<AppStatus>("/api/status"),
       readJson<{ applications: AppSummary[] }>("/api/applications"),
+      readJson<DashboardSettings>("/api/settings"),
     ]);
     if (statusResult.status === "fulfilled") setStatus(statusResult.value);
     else setError(statusResult.reason instanceof Error ? statusResult.reason.message : "No se pudo leer el estado privado.");
     if (applicationsResult.status === "fulfilled") setApplications(applicationsResult.value.applications);
     else setError(applicationsResult.reason instanceof Error ? applicationsResult.reason.message : "No se pudo leer el historial.");
+    if (settingsResult.status === "fulfilled") setAppSettings(settingsResult.value);
     setLoading(false);
   }, []);
 
@@ -141,12 +146,14 @@ export default function RolekitDashboard() {
     Promise.allSettled([
       readJson<AppStatus>("/api/status"),
       readJson<{ applications: AppSummary[] }>("/api/applications"),
-    ]).then(([statusResult, applicationsResult]) => {
+      readJson<DashboardSettings>("/api/settings"),
+    ]).then(([statusResult, applicationsResult, settingsResult]) => {
       if (cancelled) return;
       if (statusResult.status === "fulfilled") setStatus(statusResult.value);
       else setError(statusResult.reason instanceof Error ? statusResult.reason.message : "No se pudo leer el estado privado.");
       if (applicationsResult.status === "fulfilled") setApplications(applicationsResult.value.applications);
       else setError(applicationsResult.reason instanceof Error ? applicationsResult.reason.message : "No se pudo leer el historial.");
+      if (settingsResult.status === "fulfilled") setAppSettings(settingsResult.value);
       setLoading(false);
     });
     return () => { cancelled = true; };
@@ -257,6 +264,10 @@ export default function RolekitDashboard() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "No se pudo actualizar el estado.");
     }
+  }
+
+  function handleEmailUpdate(email: SavedApplication["email"]) {
+    setSelectedApplication((current) => current ? { ...current, email } : current);
   }
 
   function startNewDraft() {
@@ -382,7 +393,7 @@ export default function RolekitDashboard() {
                 </section>
 
                 {selectedApplication && fileLinks ? (
-                  <ReviewPanel application={selectedApplication} links={fileLinks} onNew={startNewDraft} />
+                  <ReviewPanel application={selectedApplication} links={fileLinks} onNew={startNewDraft} autoSendEmail={Boolean(appSettings?.autoSendEmail)} onEmailUpdate={handleEmailUpdate} />
                 ) : (
                   <section className="panel panel-pad preparation-side" aria-labelledby="review-placeholder-title">
                     <div className="panel-head"><div><h2 className="section-title" id="review-placeholder-title">Revisión</h2><p className="panel-head-note">Borrador y evidencias del CV base.</p></div></div>
@@ -411,7 +422,7 @@ export default function RolekitDashboard() {
           )}
 
           {!loading && section === "settings" && (
-            <SettingsSection status={status} copied={copied} onCopy={copyCommand} onNavigate={setSection} />
+            <SettingsSection status={status} settings={appSettings} copied={copied} onCopy={copyCommand} onNavigate={setSection} onSettings={setAppSettings} />
           )}
 
           <p className="footer-line">Los documentos generados son borradores. La verificación literal de un fragmento no garantiza que una frase sea semánticamente correcta.</p>
@@ -503,7 +514,7 @@ function ProfilesSection({ status, files, importing, onFile, onImport }: { statu
   );
 }
 
-function ReviewPanel({ application, links, onNew }: { application: SavedApplication; links: { pdf: string; docx: string }; onNew: () => void }) {
+function ReviewPanel({ application, links, onNew, autoSendEmail, onEmailUpdate }: { application: SavedApplication; links: { pdf: string; docx: string }; onNew: () => void; autoSendEmail: boolean; onEmailUpdate: (email: ApplicationEmail) => void }) {
   const { cv } = application;
   const supported = cv.requirements.filter((requirement) => requirement.status === "supported").length;
   const partial = cv.requirements.filter((requirement) => requirement.status === "partial").length;
@@ -539,6 +550,103 @@ function ReviewPanel({ application, links, onNew }: { application: SavedApplicat
           <p className="privacy-inline"><strong>Comprobación limitada.</strong> “Coincide” significa que el fragmento aparece en el CV fuente; no confirma por sí solo que la redacción sea correcta.</p>
         </aside>
       </div>
+      <EmailApplicationPanel key={application.id} application={application} pdfUrl={links.pdf} autoSendEmail={autoSendEmail} onEmailUpdate={onEmailUpdate} />
+    </section>
+  );
+}
+
+function emailReasonText(reason: string): string {
+  const messages: Record<string, string> = {
+    gmail_or_sender_not_configured: "El remitente de Gmail aún no está configurado en el VPS.",
+    public_recruiting_contact_not_verified: "La oferta no publica una dirección de selección verificable con instrucciones claras para postular por email.",
+    public_recruiting_contact_changed: "La dirección o la evidencia pública cambió desde la vista previa. Revisa la oferta de nuevo.",
+    recipient_or_domain_suppressed: "Esta dirección o dominio está bloqueado por un rebote o una solicitud previa.",
+    employer_already_contacted: "Ya existe un contacto registrado con esta empresa en el worker.",
+    employer_identity_unavailable: "No se pudo identificar la empresa con suficiente seguridad.",
+    preview_expired: "La vista previa caducó. Comprueba de nuevo el destinatario.",
+    preview_expired_or_already_used: "La vista previa caducó o ya se utilizó. Comprueba de nuevo antes de enviar.",
+    preview_payload_changed: "El PDF, la oferta o el destinatario ya no coinciden con lo que revisaste.",
+    preview_token_missing: "Falta una vista previa válida. Vuelve a comprobar el destinatario.",
+    preview_already_used: "Esta vista previa ya se utilizó. Consulta el estado del envío.",
+    sender_not_verified: "No se pudo verificar la cuenta emisora configurada en el worker.",
+    sender_not_configured: "No hay una dirección emisora verificada en el worker.",
+    pdf_too_large: "El PDF supera el límite de tamaño del worker.",
+    pdf_invalid: "El archivo no pasó la comprobación de PDF.",
+    pdf_hash_mismatch: "El PDF cambió desde que se creó la vista previa.",
+    provider_delivery_uncertain: "Gmail no confirmó si el mensaje salió. Consulta el estado y no vuelvas a enviarlo a ciegas.",
+    stale_send_requires_manual_reconciliation: "El worker detectó un envío interrumpido. Comprueba el estado antes de actuar.",
+    provider_rate_or_quota: "Gmail indicó que el mensaje no salió y pidió esperar antes de reintentarlo.",
+    gmail_authorization_required: "La autorización de Gmail requiere atención en el VPS.",
+  };
+  return messages[reason] || (reason.includes(" ") ? reason : "El worker requiere una comprobación manual antes de enviar.");
+}
+
+function EmailApplicationPanel({ application, pdfUrl, autoSendEmail, onEmailUpdate }: { application: SavedApplication; pdfUrl: string; autoSendEmail: boolean; onEmailUpdate: (email: ApplicationEmail) => void }) {
+  const [email, setEmail] = useState<ApplicationEmail>(application.email || { state: "not_started" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(action: "preview" | "send" | "status") {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await readJson<{ email: ApplicationEmail }>(`/api/applications/${application.id}/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      setEmail(result.email);
+      onEmailUpdate(result.email);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo completar el paso de email.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const statusText: Record<ApplicationEmail["state"], string> = {
+    not_started: "Aún no se ha preparado ningún envío.",
+    preview_ready: "Destinatario verificado. Revisa el contenido antes de confirmar.",
+    sent: "Gmail aceptó el mensaje. Esto no confirma que la empresa lo haya recibido o leído.",
+    send_uncertain: "No se pudo confirmar el resultado. Consulta el estado antes de volver a intentarlo.",
+    email_bounced: "Gmail confirmó un rebote. No vuelvas a enviar a esta dirección.",
+    manual_required: "El worker pide revisión manual; no enviará esta candidatura.",
+    not_sent_retryable: "El proveedor confirmó que aún no se envió. Revisa el motivo y el tiempo de espera antes de intentarlo otra vez.",
+    reauth_required: "La autorización Gmail necesita atención en el VPS.",
+    sending: "El worker está procesando esta candidatura.",
+    unavailable: "El puente privado con Gmail no está disponible ahora.",
+  };
+
+  const terminal = ["sent", "send_uncertain", "email_bounced", "sending"].includes(email.state);
+  const canPreview = !terminal && email.state !== "preview_ready";
+  return (
+    <section className="email-application-panel" aria-labelledby="email-application-title">
+      <div className="email-application-head">
+        <div>
+          <h3 id="email-application-title">Solicitud por email</h3>
+          <p>RoleKit comprobará la dirección publicada y adjuntará este PDF. Nunca usará una dirección inferida.</p>
+        </div>
+        {application.sourceUrl && <a className="button-secondary email-source-link" href={application.sourceUrl} target="_blank" rel="noreferrer"><Link2 aria-hidden="true" /> Abrir oferta</a>}
+      </div>
+      <div className={`email-state is-${email.state}`} role="status">
+        {email.state === "sent" ? <CheckCircle2 aria-hidden="true" /> : email.state === "send_uncertain" || email.state === "manual_required" || email.state === "email_bounced" ? <TriangleAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
+        <span><strong>{statusText[email.state]}</strong>{email.reason && <small>{emailReasonText(email.reason)}</small>}{email.sentAt && <small>Hora de aceptación: {formatDate(email.sentAt)}</small>}</span>
+      </div>
+      {email.state === "preview_ready" && (
+        <div className="email-preview-box">
+          <dl><div><dt>Para</dt><dd>{email.recipient}</dd></div><div><dt>Prueba pública</dt><dd>{email.evidenceUrl && <a href={email.evidenceUrl} target="_blank" rel="noreferrer">Ver dónde aparece <Link2 size={12} aria-hidden="true" /></a>}</dd></div><div><dt>Asunto</dt><dd>{email.subject}</dd></div><div><dt>Adjunto</dt><dd>{email.attachmentFilename}</dd></div></dl>
+          <div className="email-body-preview"><span>Mensaje</span><pre>{email.body}</pre></div>
+          <p className="field-hint">La vista previa caduca en unos minutos. El envío queda bloqueado si cambian el PDF, el destinatario o la oferta.</p>
+        </div>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="email-application-actions">
+        {canPreview && <button type="button" className="button-primary" disabled={busy} onClick={() => void run("preview")}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}{autoSendEmail ? "Verificar y enviar" : "Comprobar email y preparar vista previa"}</button>}
+        {email.state === "preview_ready" && <button type="button" className="button-primary" disabled={busy} onClick={() => void run("send")}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <Check aria-hidden="true" />}Confirmar envío</button>}
+        {terminal && email.state !== "sent" && <button type="button" className="button-secondary" disabled={busy} onClick={() => void run("status")}>{busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <Clock3 aria-hidden="true" />}Consultar estado</button>}
+        {email.state === "sent" && <a className="button-secondary" href={pdfUrl}><ArrowDownToLine aria-hidden="true" /> Descargar PDF enviado</a>}
+      </div>
+      {email.state === "not_started" && <p className="field-hint">Autoenvío: {autoSendEmail ? "activado; solo tras pulsar el botón y pasar las comprobaciones" : "desactivado; tendrás que revisar y confirmar cada email"}.</p>}
     </section>
   );
 }
@@ -561,9 +669,62 @@ function RequirementItem({ requirement }: { requirement: RequirementEvidence }) 
   return <li className="requirement-item"><div className="requirement-top"><strong>{requirement.requirement}</strong><span className={`requirement-status is-${requirement.status}`}>{label}</span></div><p>{requirement.explanation}</p>{requirement.evidence.length > 0 && <EvidenceFold references={requirement.evidence} label="Ver fragmentos" />}</li>;
 }
 
-function SettingsSection({ status, copied, onCopy, onNavigate }: { status: AppStatus | null; copied: string; onCopy: (command: string, key: string) => void; onNavigate: (section: Section) => void }) {
+function SettingsSection({ status, settings, copied, onCopy, onNavigate, onSettings }: { status: AppStatus | null; settings: DashboardSettings | null; copied: string; onCopy: (command: string, key: string) => void; onNavigate: (section: Section) => void; onSettings: (settings: DashboardSettings) => void }) {
   const connectionCommand = "npm run chatgpt:connect -- --host tu-alias-ssh";
   const importCommand = 'npm run cvs:import -- --source "C:\\ruta\\a\\tus-seis-cv" --host tu-alias-ssh';
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairingExpiresAt, setPairingExpiresAt] = useState("");
+
+  async function saveAutoSend(enabled: boolean) {
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const result = await readJson<DashboardSettings>("/api/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ autoSendEmail: enabled }),
+      });
+      onSettings(result);
+    } catch (reason) {
+      setSettingsError(reason instanceof Error ? reason.message : "No se pudo guardar la preferencia.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function createPairing() {
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      const result = await readJson<{ code: string; expiresAt: string }>("/api/extension/pairing", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "create" }),
+      });
+      setPairingCode(result.code);
+      setPairingExpiresAt(result.expiresAt);
+    } catch (reason) {
+      setSettingsError(reason instanceof Error ? reason.message : "No se pudo iniciar el enlace de la extensión.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
+
+  async function revokePairing() {
+    setSettingsBusy(true);
+    setSettingsError("");
+    try {
+      await readJson<{ revoked: boolean }>("/api/extension/revoke", { method: "POST" });
+      onSettings({ ...(settings || { autoSendEmail: false, firstEmailApproved: false, workerConfigured: false, extensionPaired: false }), extensionPaired: false });
+      setPairingCode("");
+    } catch (reason) {
+      setSettingsError(reason instanceof Error ? reason.message : "No se pudo revocar la extensión.");
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
   return (
     <div className="settings-grid">
       <section className="panel panel-pad">
@@ -588,7 +749,8 @@ function SettingsSection({ status, copied, onCopy, onNavigate }: { status: AppSt
           <li><Check aria-hidden="true" /><span>Los seis DOCX, los borradores y el historial se guardan bajo <code>PRIVATE_DATA_DIR</code>, fuera del repositorio.</span></li>
           <li><Check aria-hidden="true" /><span>Al generar, se envían a OpenAI la oferta pegada y el texto de los CV comparados. En automático se comparan las tres trayectorias en el idioma elegido; con una letra fija, solo se usa ese CV. La petición lleva <code>store: false</code>.</span></li>
           <li><Check aria-hidden="true" /><span>RoleKit no lee tus conversaciones de ChatGPT ni abre el enlace de la oferta.</span></li>
-          <li><Check aria-hidden="true" /><span>RoleKit no se postula por ti. Tú revisas el resultado y haces el envío manualmente.</span></li>
+          <li><Check aria-hidden="true" /><span>El email solo se envía desde el worker privado de Gmail después de comprobar el destinatario. Los formularios web se rellenan al pulsar desde la extensión; tú adjuntas el PDF, revisas y envías.</span></li>
+          <li><Check aria-hidden="true" /><span>Al solicitar el envío por email, el worker consulta la oferta pública para verificar sus instrucciones. No visita ni automatiza portales de candidatura.</span></li>
           <li><Check aria-hidden="true" /><span>Las citas se comprueban por coincidencia literal normalizada; no son una verificación semántica automática.</span></li>
         </ul>
         <div className="setup-list settings-checklist">
@@ -597,6 +759,26 @@ function SettingsSection({ status, copied, onCopy, onNavigate }: { status: AppSt
           <SetupRow icon={BriefcaseBusiness} label="Historial" detail={`${status?.applicationsCount || 0} candidaturas`} ready={Boolean(status?.applicationsCount)} />
         </div>
         {!status?.profiles.every((profile) => profile.available) && <button className="button-secondary settings-next" type="button" onClick={() => onNavigate("profiles")}>Ir a CV base <ArrowRight aria-hidden="true" /></button>}
+      </section>
+      <section className="panel panel-pad email-settings-panel">
+        <h2 className="section-title">Envíos por email</h2>
+        <p className="section-copy">La primera candidatura siempre muestra el destinatario y el texto para que confirmes el envío.</p>
+        <label className="setting-toggle">
+          <input type="checkbox" checked={settings?.autoSendEmail || false} disabled={settingsBusy || (!settings?.autoSendEmail && (!settings?.workerConfigured || !settings?.firstEmailApproved))} onChange={(event) => void saveAutoSend(event.target.checked)} />
+          <span><strong>Permitir autoenvío en futuras candidaturas</strong><small>Es una autorización aparte. Primero debes confirmar manualmente el primer email. Después, solo se aplica cuando pulsas “Verificar y enviar”; la comprobación del worker puede bloquear la candidatura.</small></span>
+        </label>
+        <p className="field-hint">Estado del puente: {settings?.workerConfigured ? "variables privadas configuradas; falta confirmar que el worker esté accesible" : "pendiente de configurar en el VPS"}.</p>
+        <h3 className="subsection-title">Extensión para formularios</h3>
+        <p className="section-copy">El enlace entrega a Chrome solo los datos que coinciden literalmente con tus CV. La extensión no sube el PDF ni envía la candidatura.</p>
+        <div className="extension-pairing-row">
+          <span className={`connection-badge ${settings?.extensionPaired ? "is-ready" : "is-warning"}`}><span className="connection-dot" aria-hidden="true" />{settings?.extensionPaired ? "Extensión enlazada" : "Sin extensión enlazada"}</span>
+          {settings?.extensionPaired
+            ? <button type="button" className="button-secondary" disabled={settingsBusy} onClick={() => void revokePairing()}>Revocar acceso</button>
+            : <button type="button" className="button-secondary" disabled={settingsBusy} onClick={() => void createPairing()}>{settingsBusy ? <LoaderCircle className="spin" aria-hidden="true" /> : <LockKeyhole aria-hidden="true" />}Generar código de enlace</button>}
+        </div>
+        {pairingCode && <div className="pairing-code-box"><span>Código de un solo uso · caduca {formatDate(pairingExpiresAt)}</span><code>{pairingCode}</code><p>En la extensión de Chrome, pega este código una vez. El token resultante se guarda en Chrome y puedes revocarlo aquí.</p></div>}
+        {settingsError && <p className="form-error" role="alert">{settingsError}</p>}
+        <p className="settings-callout"><LockKeyhole aria-hidden="true" /><span>RoleKit sigue limitado a SSH y loopback. El servicio usa la red del host para alcanzar el worker en <code>127.0.0.1:8000</code>, por lo que también puede acceder a otros servicios locales del VPS.</span></p>
       </section>
     </div>
   );

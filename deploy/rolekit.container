@@ -6,7 +6,10 @@ After=network-online.target
 [Container]
 ContainerName=rolekit
 Image=localhost/rolekit:latest
-PublishPort=127.0.0.1:3117:3000
+Network=host
+EnvironmentFile=-%h/.config/rolekit/rolekit.env
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3117
 Environment=PRIVATE_DATA_DIR=/private
 Environment=NEXT_TELEMETRY_DISABLED=1
 Volume=%h/.local/share/rolekit/private:/private:rw,Z
