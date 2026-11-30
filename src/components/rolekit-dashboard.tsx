@@ -558,6 +558,8 @@ function ReviewPanel({ application, links, onNew, autoSendEmail, onEmailUpdate }
 function emailReasonText(reason: string): string {
   const messages: Record<string, string> = {
     gmail_or_sender_not_configured: "El remitente de Gmail aún no está configurado en el VPS.",
+    gmail_sender_mismatch: "La cuenta autenticada de Gmail no coincide con el remitente configurado. No se ha consumido la vista previa.",
+    gmail_account_verification_unavailable: "No se pudo comprobar qué cuenta de Gmail está autenticada. No se ha enviado el mensaje.",
     public_recruiting_contact_not_verified: "La oferta no publica una dirección de selección verificable con instrucciones claras para postular por email.",
     public_recruiting_contact_changed: "La dirección o la evidencia pública cambió desde la vista previa. Revisa la oferta de nuevo.",
     recipient_or_domain_suppressed: "Esta dirección o dominio está bloqueado por un rebote o una solicitud previa.",

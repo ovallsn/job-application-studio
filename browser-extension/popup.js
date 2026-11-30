@@ -121,7 +121,12 @@ fillButton.addEventListener("click", async () => {
     const result = injection?.result || { filled: [], ambiguous: 0 };
     if (result.filled.length) {
       const names = result.filled.map(labelForFact).join(", ");
-      announce(`Rellenados: ${names}. Revisa los datos, adjunta el PDF y completa el resto manualmente.`, "success");
+      const ambiguity = result.ambiguous ? " Los campos duplicados se dejaron vacíos." : "";
+      announce(`Rellenados: ${names}.${ambiguity} Revisa los datos, adjunta el PDF y completa el resto manualmente.`, "success");
+    } else if (result.reason === "multiple_candidate_forms") {
+      announce("No se rellenó nada porque hay varios formularios de candidatura en esta página. Abre la página específica de la oferta.");
+    } else if (result.reason === "candidate_form_not_identified") {
+      announce("No se encontró un formulario de candidatura claro. No se modificó ningún campo.");
     } else {
       announce("No se rellenó ningún campo: las etiquetas no eran suficientemente claras o los campos ya tenían contenido.");
     }
@@ -176,37 +181,76 @@ function fillKnownFields(facts) {
     experience: ["work experience", "professional experience", "employment history", "experiencia laboral", "experiencia profesional"],
   };
 
-  const fields = [...document.querySelectorAll("input, textarea")].filter((element) => {
-    const type = element instanceof HTMLInputElement ? element.type.toLowerCase() : "textarea";
-    if (element.disabled || element.readOnly || element.getAttribute("aria-hidden") === "true") return false;
-    if (element.value.trim()) return false;
-    if (element instanceof HTMLInputElement && !["text", "email", "tel", "url", "search"].includes(type)) return false;
-    const rect = element.getBoundingClientRect();
-    const style = window.getComputedStyle(element);
-    return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
-  });
-
-  const labelValues = (element) => {
+  const labelsFor = (element) => {
     const values = [];
     if (element.labels) values.push(...[...element.labels].map((label) => label.textContent || ""));
     values.push(element.getAttribute("aria-label") || "", element.getAttribute("placeholder") || "", element.getAttribute("name") || "");
     return [...new Set(values.map(normalize).filter(Boolean))];
   };
 
+  const isVisibleAndUsable = (element, requireEmpty = true) => {
+    const type = element instanceof HTMLInputElement ? element.type.toLowerCase() : "textarea";
+    const isField = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+    if (isField && (element.disabled || element.readOnly || (requireEmpty && element.value.trim()))) return false;
+    if (element instanceof HTMLInputElement && !["text", "email", "tel", "url", "search"].includes(type)) return false;
+    for (let ancestor = element; ancestor instanceof HTMLElement; ancestor = ancestor.parentElement) {
+      if (ancestor.hidden || ancestor.inert || ancestor.getAttribute("aria-hidden") === "true") return false;
+      if (ancestor instanceof HTMLFieldSetElement && ancestor.disabled) return false;
+      const ancestorStyle = window.getComputedStyle(ancestor);
+      if (ancestorStyle.display === "none" || ["hidden", "collapse"].includes(ancestorStyle.visibility)) return false;
+      if (Number.parseFloat(ancestorStyle.opacity) <= 0.05) return false;
+    }
+    const rect = element.getBoundingClientRect();
+    const style = window.getComputedStyle(element);
+    if (rect.width <= 0 || rect.height <= 0 || style.display === "none" || ["hidden", "collapse"].includes(style.visibility)) return false;
+    if (rect.right <= 0 || rect.left >= window.innerWidth || rect.bottom <= 0) return false;
+    if (["absolute", "fixed"].includes(style.position)
+      && (rect.top < -200 || rect.top > window.innerHeight + 200 || rect.left < -200 || rect.left > window.innerWidth + 200)) return false;
+    return true;
+  };
+
+  const keyFor = (element) => {
+    const labels = labelsFor(element);
+    return Object.entries(aliases).find(([, accepted]) => labels.some((label) => accepted.includes(label)))?.[0] || "";
+  };
+
+  const candidateForms = [...document.querySelectorAll("form")].filter((form) => {
+    if (!isVisibleAndUsable(form, false)) return false;
+    const controls = [...form.querySelectorAll("input, textarea")].filter((element) => {
+      if (element instanceof HTMLInputElement && element.type.toLowerCase() === "file") return false;
+      return isVisibleAndUsable(element, false);
+    });
+    const keys = new Set(controls.map(keyFor).filter(Boolean));
+    const hasCoreField = ["fullName", "email", "phone"].some((key) => keys.has(key));
+    const formText = `${form.innerText || ""} ${form.getAttribute("aria-label") || ""}`;
+    const hasApplicationIntent = /\b(?:job application|application form|application for|submit your application|apply now|apply for (?:this )?(?:job|role|position)|candidate application|employment application|career application|candidatura|solicitud de empleo|formulario de candidatura|enviar candidatura)\b/i.test(formText);
+    const hasResumeField = [...form.querySelectorAll('input[type="file"]')].some((element) =>
+      /\b(?:CV|resume|résumé|curriculum)\b/i.test(labelsFor(element).join(" ")),
+    );
+    return hasCoreField && ((hasApplicationIntent && keys.size >= 2) || hasResumeField);
+  });
+
+  if (candidateForms.length !== 1) {
+    return {
+      filled: [],
+      ambiguous: candidateForms.length,
+      reason: candidateForms.length ? "multiple_candidate_forms" : "candidate_form_not_identified",
+    };
+  }
+
+  const fields = [...candidateForms[0].querySelectorAll("input, textarea")].filter(isVisibleAndUsable);
+
   const matched = new Map();
   for (const element of fields) {
-    const labels = labelValues(element);
-    for (const [key, accepted] of Object.entries(aliases)) {
-      const fact = facts?.[key];
-      if (!fact?.value || !labels.some((label) => accepted.includes(label))) continue;
-      const isLongText = ["skills", "languages", "education", "experience"].includes(key);
-      if (isLongText && !(element instanceof HTMLTextAreaElement)) continue;
-      if (key === "email" && element instanceof HTMLInputElement && element.type !== "email" && element.type !== "text") continue;
-      if (key === "phone" && element instanceof HTMLInputElement && element.type !== "tel" && element.type !== "text") continue;
-      const items = matched.get(key) || [];
-      items.push(element);
-      matched.set(key, items);
-    }
+    const key = keyFor(element);
+    if (!key || !facts?.[key]?.value) continue;
+    const isLongText = ["skills", "languages", "education", "experience"].includes(key);
+    if (isLongText && !(element instanceof HTMLTextAreaElement)) continue;
+    if (key === "email" && element instanceof HTMLInputElement && element.type !== "email" && element.type !== "text") continue;
+    if (key === "phone" && element instanceof HTMLInputElement && element.type !== "tel" && element.type !== "text") continue;
+    const items = matched.get(key) || [];
+    items.push(element);
+    matched.set(key, items);
   }
 
   const filled = [];
