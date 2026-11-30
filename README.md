@@ -99,7 +99,7 @@ ssh -N -L 3117:127.0.0.1:3117 your-ssh-alias
 
 Open `http://127.0.0.1:3117` in your browser. The service should listen only on VPS loopback; SSH carries the browser traffic to it.
 
-`deploy/rolekit.container` is a Quadlet example. Review its paths and user settings before installing it. The bridge requires a unique `ROLEKIT_API_TOKEN` in the worker environment and matching server-only `JOB_SEARCH_WORKER_API_TOKEN` and `JOB_SEARCH_WORKER_URL` values in the RoleKit environment file. These secrets are never stored in this repository. The local worker source and the active VPS image differed during implementation; rebuild and deploy the worker before expecting email to work. See [the integration notes](docs/ARCHITECTURE.md#private-email-bridge).
+`deploy/rolekit.container` is a Quadlet example. Review its paths and user settings before installing it. The bridge requires a unique `ROLEKIT_API_TOKEN` in the worker environment and matching server-only `JOB_SEARCH_WORKER_API_TOKEN` and `JOB_SEARCH_WORKER_URL` values in the RoleKit environment file. These secrets are never stored in this repository. Before enabling email on a new VPS, build and deploy a worker image that includes the RoleKit routes and verify the matching private tokens. See [the integration notes](docs/ARCHITECTURE.md#private-email-bridge).
 
 For the form assistant, load the unpacked extension from [browser-extension](browser-extension/README.md) and pair it from **Conexión y privacidad**. The current OpenAI VM credential-transfer flow does not provide host-specific usage attribution or per-host revocation yet; see the official [self-hosted VM documentation](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
 
