@@ -175,7 +175,7 @@ async function writeLocalCredentials(credentials) {
   await chmod(file, 0o600).catch(() => undefined);
 }
 
-function listenForCallback(expectedState) {
+async function listenForCallback(expectedState) {
   let finish;
   let fail;
   const result = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
@@ -215,8 +215,20 @@ function listenForCallback(expectedState) {
     response.writeHead(303, { location: `http://127.0.0.1:${server.address().port}/auth/done`, "cache-control": "no-store", "referrer-policy": "no-referrer" }).end();
     finish({ code, callbackClientId: url.searchParams.get("client_id") || undefined });
   });
+  await new Promise((resolve, reject) => {
+    const onListening = () => {
+      server.off("error", onError);
+      resolve();
+    };
+    const onError = () => {
+      server.off("listening", onListening);
+      reject(new Error("No se pudo abrir el callback local de OAuth."));
+    };
+    server.once("listening", onListening);
+    server.once("error", onError);
+    server.listen(0, "127.0.0.1");
+  });
   server.on("error", () => fail(new Error("No se pudo abrir el callback local de OAuth.")));
-  server.listen(0, "127.0.0.1");
   const timer = setTimeout(() => fail(new Error("El inicio de sesión agotó el tiempo de espera.")), 5 * 60 * 1000);
   result.finally(() => clearTimeout(timer)).catch(() => undefined);
   return {
