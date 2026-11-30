@@ -7,7 +7,7 @@ After=network-online.target
 ContainerName=rolekit
 Image=localhost/rolekit:latest
 Network=host
-EnvironmentFile=-%h/.config/rolekit/rolekit.env
+EnvironmentFile=%h/.config/rolekit/rolekit.env
 Environment=HOSTNAME=127.0.0.1
 Environment=PORT=3117
 Environment=PRIVATE_DATA_DIR=/private
